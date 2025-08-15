@@ -22,20 +22,6 @@
                 border: 1px solid black;
                 height: 1em;
             }
-            #team_tracker {
-                width: 100%;
-            }
-            #team_tracker tr{
-                width: auto;
-                height: auto;
-                border: 1px solid black;
-            }
-            input[type=button]{
-                margin: 0em 1em 0em 1em;
-                padding: 0.5em 1em 0.5em 1em;
-                border: 1px solid black;
-                border-radius: 0.5em;
-            }
             #map {
                 margin:auto;
             }
@@ -66,6 +52,10 @@
             .treasure {
                 background-color: yellow;
             }
+            #interact {
+                padding: 0.5em 1em 0.5em 1em;
+                border-radius: 2em;
+            }
         </style>
     </head>
     <body>
@@ -73,61 +63,40 @@
             <h1>QUIZBOWLABYRINTH</h1>
             <hr>
             <p id ="state"></p>
+            <input type="button" id="interact" value="START">
             <hr>
-            <table id="team_tracker">
-                <tr>
-                    <th colspan="2">Team 1</th>
-                    <th colspan="2">Team 2</th>
-                </tr>
-                <tr>
-                    <th>Player Name</th>
-                    <th>Curse?</th>
-                    <th>Player Name</th>
-                    <th>Curse?</th>
-                </tr>
-            </table>
-            <input type="button" value="Done" id="nextButton">
-            <dialog id="curse">
-                <h1 id="curse_name"></h1>
-                <p id="curse_description"></p>
-            </dialog>
         </div>
     </body>
     <script>
+        "use strict";
+        
         var WIDTH = 13;
         var HEIGHT = 13;
         var QUESTIONS = 20;
         var TEAMSIZE = 4;
 
-        var nextButton = document.getElementById("nextButton")
+        var interactButton = document.getElementById("interact")
 
         var questionCounter = 1;
 
         var statetext = document.getElementById("state");
         var gamestate = "START";
-        var roundNumber = 0;
-
-        var curses = {
-            null:"Drink and be merry, for thou art well!"
-        }
+        var roundNumber = 1;
+        var winner;
 
         var team_one = {
             "class":"team_one",
+            "name":"Team One",
             "x":null,
             "y":null,
-            "members":{
-
-            },
             "items":[]
         }
 
         var team_two = {
             "class":"team_two",
+            "name":"Team Two",
             "x":null,
             "y":null,
-            "members":{
-
-            },
             "items":[]
         }
 
@@ -149,39 +118,15 @@
 
         var virtual_table = []
 
-        function generateMap(){
-            for (i = 0; i < HEIGHT; i ++){
-                MAP[i] = [];
-                for (j = 0; i < WIDTH; j ++){
-                    /*
-                    Rules here are pretty simple.
-                    Start be setting each entrance and the center to white. Then, 
-                    Once a path has started, it will continue in random directions until we run out of tiles to generate.
-                    From there. we then move to the center tile. If it isn't already free, free it. Then, spiral out until
-                    you find the closest free tile. If it's not directly connected to the center already, connect it,
-
-                    x x x x o x x x x
-                    x x x x o x x x x
-                    x x x x x x x x x
-                    x x x x o x x x x
-                    o o o o o o o o o
-                    x x x x o x x x x
-                    x x x x o x x x x
-                    x x x x o x x x x
-                    x x x x o x x x x
-                    */
-                }
-            }
-        }
-
         function generateTable(map){
+            var table, row, table_row, cell, table_cell;
             table = document.createElement("table");
             table.setAttribute("id", "map");
-            for (i in map){
+            for (var i in map){
                 row = map[i];
                 table_row = document.createElement("tr");
                 virtual_table.push([]);
-                for (j in row){
+                for (var j in row){
                     cell = row[j];
                     table_cell = document.createElement("td");
                     if (cell == "wall"){
@@ -203,9 +148,8 @@
         }
 
         function updateState(){
-            //Truly Stupid and I Do Not Care.
             if (gamestate == "START"){
-                statetext.innerHTML = "SETUP<br>Enter player names or erase for shorthanded teams <br> NOTE: Player names on a team must be unique, because I am lazy.";
+                statetext.innerHTML = "PRESS START TO BEGIN PLACING TEAMS";
             }
             else if (gamestate == "PLACE_TEAM_ONE"){
                 statetext.innerHTML = "SETUP<br>Click on an entrance to place Team 1 on map";
@@ -213,14 +157,20 @@
             else if (gamestate == "PLACE_TEAM_TWO"){
                 statetext.innerHTML = "SETUP<br>Click on an entrance to place Team 2 on map";
             }
-            else if (gamestate == "MOVE_TEAM_ONE"){
-                statetext.innerHTML = "QUESTION"+roundNumber+"<br>Move Team 1";
+            else if (gamestate == "MOVE_TEAM_ONE_1"){
+                statetext.innerHTML = "QUESTION "+roundNumber+"<br>Move Team 1 (1)";
             }
-            else if (gamestate == "MOVE_TEAM_TWO"){
-                statetext.innerHTML = "QUESTION"+roundNumber+"<br>Move Team 2";
+            else if (gamestate == "MOVE_TEAM_ONE_2"){
+                statetext.innerHTML = "QUESTION "+roundNumber+"<br>Move Team 1 (2)";
+            }
+            else if (gamestate == "MOVE_TEAM_TWO_1"){
+                statetext.innerHTML = "QUESTION "+roundNumber+"<br>Move Team 2 (1)";
+            }
+            else if (gamestate == "MOVE_TEAM_TWO_2"){
+                statetext.innerHTML = "QUESTION "+roundNumber+"<br>Move Team 2 (2)";
             }
             else if (gamestate == "WIN"){
-                statetext.innerHTML = winner + " has escaped the Quizbowlabyrinth!<br>An additional 100 points for them!";
+                statetext.innerHTML = winner + " has escaped the Quizbowlabyrinth!<br>An additional 45 points for them!";
             }
         }
 
@@ -231,67 +181,31 @@
             return false;
         }
 
+        function tileOccupied(x, y){
+            if ((team_one['x'] == x && team_one['y'] == y) || (team_two['x'] == x && team_two['y'] == y)){
+                return true;
+            }
+            return false;
+        }
+
         function move(team, cell){
             //clear previous square
             if (team["x"] != null){
-                type = virtual_table[team["y"]][team["x"]].getAttribute("data-type")
+                var type = virtual_table[team["y"]][team["x"]].getAttribute("data-type")
                 virtual_table[team["y"]][team["x"]].setAttribute("class", type + "  clickable");
             }
 
-            y = Number(cell.getAttribute("data-y"));
-            x = Number(cell.getAttribute("data-x"));
+            var y = Number(cell.getAttribute("data-y"));
+            var x = Number(cell.getAttribute("data-x"));
             team["y"] = y;
             team["x"] = x;
 
-            if (virtual_table[y][x].getAttribute("class") == "treasure"){
-                virtual_table[y][x].setAttribute("class", "hall");
+            if (virtual_table[y][x].getAttribute("data-type") == "treasure"){
+                virtual_table[y][x].setAttribute("class", "hall clickable");
+                virtual_table[y][x].setAttribute("data-type", "hall");
                 team["items"].push("treasure");
             }
             cell.setAttribute("class", cell.getAttribute("class") + " " + team["class"]);
-        }
-
-        curseModal = document.getElementById("curse");
-        curseName = document.getElementById("curse_name");
-        curseDescription = document.getElementById("curse_description");
-
-        function displayCurse(team, player_name){
-            console.log(team)
-            if (team == "one"){
-                player = team_one["members"][player_name];
-            }
-            else if (team == "two"){
-                player = team_two["members"][player_name];
-            }
-
-            if (player["curse"]){
-                curseName.innerHTML = player["curse"];
-                curseDescription.innerHTML = curses[player["curse"]];
-            }
-            else {
-                curseName.innerHTML = "No curse currently assigned to " + player_name;
-                curseDescription.innerHTML = curses[player["curse"]];
-            }
-            curseDescription.innerHTML += "<br><br><form method=\"dialog\"><button>Close</button></form>";
-            curse.show()
-        }
-
-        function assignCurse(team, player_name){
-            if (team == "one"){
-                player = team_one["members"][player_name]
-            }
-            else if (team == "two"){
-                player = team_two["members"][player_name]
-            }
-            curseName.innerHTML = "Assign a curse to " + player_name;
-            curseDescription.innerHTML = curseSelection
-            curse.show()
-        }
-
-        function clearCurse(team){
-            for (member in team["members"]){
-                team["members"][member]["curse"] = null;
-                team["members"][member]["curse_element"].innerHTML = "";
-            }
         }
 
         function gameOver(team, square_type){
@@ -302,166 +216,124 @@
         }
         
         function clickHandler(e){
-            ey = e.target.getAttribute("data-y");
-            ex = e.target.getAttribute("data-x");
-            type = e.target.getAttribute("data-type");
-            team = e.target.getAttribute("data-team");
-            item = e.target.getAttribute("data-item");
+            var ey = e.target.getAttribute("data-y");
+            var ex = e.target.getAttribute("data-x");
+            var type = e.target.getAttribute("data-type");
+            var team = e.target.getAttribute("data-team");
+            var item = e.target.getAttribute("data-item");
 
-            if (type == "curse"){
-                if (gamestate == "CURSING"){
-                    assignCurse(team, e.target.getAttribute("data-player"))
+            if (gamestate == "PLACE_TEAM_ONE"){
+                if (type == "exit"){
+                    move(team_one, e.target);
+                    gamestate = "PLACE_TEAM_TWO";
                 }
                 else {
-                    displayCurse(team, e.target.getAttribute("data-player"))
+                    alert("Teams must start at an exit!");
                 }
             }
-            else {
-                if (gamestate == "START" && type == "name"){
-                    e.target.innerHTML = "";
-                }
-                if (gamestate == "PLACE_TEAM_ONE"){
+            else if (gamestate == "PLACE_TEAM_TWO"){
+                if (!tileOccupied(ex, ey)){
                     if (type == "exit"){
-                        move(team_one, e.target);
-                        gamestate = "PLACE_TEAM_TWO";
+                        move(team_two, e.target);
+                        gamestate = "MOVE_TEAM_ONE_1";
+                        interactButton.addEventListener("click", nextButton);
+                        interactButton.disabled = false;
                     }
                     else {
                         alert("Teams must start at an exit!");
                     }
                 }
-                else if (gamestate == "PLACE_TEAM_TWO"){
-                    if (type == "exit"){
-                        move(team_two, e.target);
-                        gamestate = "MOVE_TEAM_ONE";
+                else {
+                    alert("Teams cannot start from the same exit!");
+                }
+            }
+            else if (gamestate == "MOVE_TEAM_ONE_1"){
+                if (tileIsAdjacent(team_one, ex, ey) && !tileOccupied(ex, ey)){
+                    move(team_one, e.target);
+                    if (gameOver(team_one, type)){
+                        gamestate = "WIN";
+                        winner = "Team One"
                     }
                     else {
-                        alert("Teams must start at an exit!");
+                        gamestate = "MOVE_TEAM_ONE_2";
                     }
                 }
-                else if (gamestate == "MOVE_TEAM_ONE"){
-                    if (tileIsAdjacent(team_one, ex, ey)){
-                        move(team_one, e.target);
-                        if (gameOver(team_one)){
-                            gamestate = "WIN";
-                        }
-                        else {
-                            gamestate = "MOVE_TEAM_TWO";
-                        }
+                else {
+                    alert("You cannot move to that square!");
+                }
+            }
+            else if (gamestate == "MOVE_TEAM_ONE_2"){
+                if (tileIsAdjacent(team_one, ex, ey) && !tileOccupied(ex, ey)){
+                    move(team_one, e.target);
+                    if (gameOver(team_one, type)){
+                        gamestate = "WIN";
+                        winner = "Team One"
                     }
                     else {
-                        alert("You cannot move to that square!");
+                        gamestate = "MOVE_TEAM_TWO_1";
                     }
                 }
-                else if (gamestate == "MOVE_TEAM_TWO"){
-                    if (tileIsAdjacent(team_two, ex, ey)){
-                        move(team_two, e.target);
-                        if (gameOver(team_two)){
-                            gamestate = "WIN";
-                        }
-                        else {
-                            gamestate = "MOVE_TEAM_ONE";
-                        }
+                else {
+                    alert("You cannot move to that square!");
+                }
+            }
+            else if (gamestate == "MOVE_TEAM_TWO_1"){
+                if (tileIsAdjacent(team_two, ex, ey) && !tileOccupied(ex, ey)){
+                    move(team_two, e.target);
+                    if (gameOver(team_two, type)){
+                        gamestate = "WIN";
+                        winner = "Team Two"
                     }
                     else {
-                        alert("You cannot move to that square!");
+                        gamestate = "MOVE_TEAM_TWO_2";
                     }
+                }
+                else {
+                    alert("You cannot move to that square!");
+                }
+            }
+            else if (gamestate == "MOVE_TEAM_TWO_2"){
+                if (tileIsAdjacent(team_two, ex, ey) && !tileOccupied(ex, ey)){
+                    move(team_two, e.target);
+                    if (gameOver(team_two, type)){
+                        gamestate = "WIN";
+                        winner = "Team Two"
+                    }
+                    else {
+                        gamestate = "MOVE_TEAM_ONE_1";
+                        roundNumber ++;
+                    }
+                }
+                else {
+                    alert("You cannot move to that square!");
                 }
             }
             updateState();
         }
 
-        document.getElementById("content").append(generateTable(MAP));
-    
-        var playerEntries = [];
-
-        function generatePlayerEntries(){
-            for (i = 0; i < TEAMSIZE; i ++){
-                playerEntries[i] = document.createElement("tr");
-                teamone_name = document.createElement("td");
-                teamone_curse = document.createElement("td");
-                teamone_name.setAttribute("contenteditable", "true");
-                teamone_name.setAttribute("data-type", "name");
-                teamone_name.innerHTML = "Insert name, or leave blank to remove";
-                teamone_name.addEventListener("click", clickHandler);
-
-                teamtwo_name = document.createElement("td");
-                teamtwo_curse = document.createElement("td");
-                teamtwo_name.setAttribute("contenteditable", "true");
-                teamtwo_name.setAttribute("data-type", "name");
-                teamtwo_name.innerHTML = "Insert name, or leave blank to remove";
-                teamtwo_name.addEventListener("click", clickHandler);
-
-                playerEntries[i].appendChild(teamone_name);
-                playerEntries[i].appendChild(teamone_curse);
-                playerEntries[i].appendChild(teamtwo_name);
-                playerEntries[i].appendChild(teamtwo_curse);
-                document.getElementById("team_tracker").appendChild(playerEntries[i]);
+        function nextButton(){
+            if ((team_one['x'] == team_two['x']) && (team_one['y'] == team_two['y'])){
+                alert("Turn cannot end with one team on top of another!");
+            } 
+            else if (gamestate == "MOVE_TEAM_ONE_1" || gamestate == "MOVE_TEAM_ONE_2"){
+                gamestate = "MOVE_TEAM_TWO_1";
             }
-
-            nextButton.addEventListener("click", function(){
-                for (playerEntry of playerEntries){
-                    playerEntry.childNodes[0].innerHTML = playerEntry.childNodes[0].innerHTML.replace("<br>", "");
-                    playerEntry.childNodes[2].innerHTML = playerEntry.childNodes[2].innerHTML.replace("<br>", "");
-                    if (playerEntry.childNodes[0].innerHTML == "" && playerEntry.childNodes[2].innerHTML == ""){
-                        playerEntry.style.display = "none";
-                        continue
-                    }
-                    playerEntry.childNodes[0].setAttribute("contenteditable", false);
-                    playerEntry.childNodes[0].removeEventListener("click", clickHandler);
-                    if (playerEntry.childNodes[0].innerHTML != ""){
-                        playerEntry.childNodes[0].style.fontWeight = "bold";
-                        team_one["members"][playerEntry.childNodes[0].innerHTML] = {
-                            "curse":null,
-                            "curse_element":playerEntry.childNodes[1]
-                        }
-                        playerEntry.childNodes[1].setAttribute("class", "clickable");
-                        playerEntry.childNodes[1].setAttribute("data-team", "one");
-                        playerEntry.childNodes[1].setAttribute("data-type", "curse");
-                        playerEntry.childNodes[1].setAttribute("data-player", playerEntry.childNodes[0].innerHTML);
-                        playerEntry.childNodes[1].addEventListener("click", clickHandler);
-                    }
-                    playerEntry.childNodes[2].setAttribute("contenteditable", false);
-                    playerEntry.childNodes[2].removeEventListener("click", clickHandler);
-                    if (playerEntry.childNodes[2].innerHTML != ""){
-                        playerEntry.childNodes[2].style.fontWeight = "bold";
-                        team_two["members"][playerEntry.childNodes[2].innerHTML] = {
-                            "curse":null,
-                            "curse_element":playerEntry.childNodes[3]
-                        }
-                        playerEntry.childNodes[3].setAttribute("class", "clickable");
-                        playerEntry.childNodes[3].setAttribute("data-team", "two");
-                        playerEntry.childNodes[3].setAttribute("data-type", "curse");
-                        playerEntry.childNodes[3].setAttribute("data-player", playerEntry.childNodes[2].innerHTML);
-                        playerEntry.childNodes[3].addEventListener("click", clickHandler);
-                    }
-                }
-                clearCurseRow = document.createElement("tr");
-                clearPlayerOneCell = document.createElement("td");
-                clearPlayerOneCell.setAttribute("colspan", "2");
-                clearPlayerOneCell.style.textAlign = "center";
-                clearPlayerTwoCell = document.createElement("td");
-                clearPlayerTwoCell.setAttribute("colspan", "2");
-                clearPlayerTwoCell.style.textAlign = "center";
-                clearPlayerOneButton = document.createElement("input");
-                clearPlayerOneButton.setAttribute("type", "button");
-                clearPlayerOneButton.setAttribute("onclick", "clearCurse(team_one)");
-                clearPlayerOneButton.setAttribute("value", "Clear Curses for Team One");
-                clearPlayerOneCell.appendChild(clearPlayerOneButton)
-                clearPlayerTwoButton = document.createElement("input");
-                clearPlayerTwoButton.setAttribute("type", "button");
-                clearPlayerTwoButton.setAttribute("onclick", "clearCurse(team_two)");
-                clearPlayerTwoButton.setAttribute("value", "Clear Curses for Team Two");
-                clearPlayerTwoCell.appendChild(clearPlayerTwoButton);
-                clearCurseRow.appendChild(clearPlayerOneCell);
-                clearCurseRow.appendChild(clearPlayerTwoCell);
-                document.getElementById("team_tracker").appendChild(clearCurseRow);
-                gamestate = "PLACE_TEAM_ONE";
-                updateState();
-                nextButton.remove();
-            });
+            else if (gamestate == "MOVE_TEAM_TWO_1" || gamestate == "MOVE_TEAM_TWO_2"){
+                gamestate = "MOVE_TEAM_ONE_1";
+                roundNumber ++;
+            }
+            updateState();
         }
-        
-        generatePlayerEntries();
+
+        interactButton.addEventListener("click", function temp(){
+            interactButton.value = "END TURN";
+            interactButton.disabled = true;
+            gamestate = "PLACE_TEAM_ONE";
+            interactButton.removeEventListener("click", temp);
+            updateState();
+        })
+
+        document.getElementById("content").append(generateTable(MAP));
         updateState();
     </script>
 </html>
